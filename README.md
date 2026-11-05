@@ -41,7 +41,6 @@ that was previously stored in source.
 - Default backend is **OpenAI-compatible HTTP** (often local Omniroute/Ollama).
 - If `API_TYPE` is `gemini` or `anthropic_http` (or a remote OpenAI endpoint), included
   files and failure context may leave this machine. `INCLUDE()` warns when relevant.
-- Keyword risk scanning is a convenience aid, **not** a security boundary.
 
 ## Core commands
 
@@ -67,7 +66,6 @@ persist. Set `LLAMA_REALTTY=auto|always|off` (default `auto`).
 
 ## Safety model
 
-- Every model script prompts before run by default.
 - Risky keyword hits always require an explicit `y` (session auto-run cannot bypass).
 - Shell control trailers use a per-session random token (normal output cannot spoof them).
 - Runtime files live under a per-process temp directory.
@@ -79,6 +77,5 @@ persist. Set `LLAMA_REALTTY=auto|always|off` (default `auto`).
 - AI suggestions can be wrong — always review before `y`.
 - See `FIX.md` for the repair backlog and remaining P2 work.
 
-## Screenshot
 
 
