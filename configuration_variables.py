@@ -1,4 +1,4 @@
-import os,re,secrets,tempfile
+import os,re,secrets,shutil,sys,tempfile
 from dotenv import dotenv_values, load_dotenv
 from pathlib import Path
 
@@ -17,8 +17,39 @@ GREY    = "\033[90m"
 BASE_DIR = Path(__file__).resolve().parent
 CURRENT_TOOL_NAME = "BASH_ROAST"
 CURRENT_TOOL_NAME_FILE = CURRENT_TOOL_NAME+".md"
+# install.sh drops a ".installed" marker next to the code. Installed copies are
+# read-only (possibly root-owned in /opt), so per-user files live under XDG dirs.
+# A plain git checkout keeps everything next to the code, as before.
+INSTALLED = (BASE_DIR / ".installed").is_file()
+
+def _xdg(var: str, fallback: str) -> Path:
+    return Path(os.getenv(var) or Path.home() / fallback) / "llama-term"
+
+CONFIG_DIR = _xdg("XDG_CONFIG_HOME", ".config") if INSTALLED else BASE_DIR
+DATA_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "data" if INSTALLED else BASE_DIR
+
+def _seed_user_files() -> None:
+    """Copy shipped tools and .env template on first run; never overwrite."""
+    CONFIG_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tools = DATA_DIR / "markdowns"
+    tools.mkdir(parents=True, exist_ok=True)
+    for src in (BASE_DIR / "markdowns").glob("*.md"):
+        if not (tools / src.name).exists():
+            shutil.copyfile(src, tools / src.name)
+    env_file = CONFIG_DIR / ".env"
+    if not env_file.exists():
+        env_file.touch(mode=0o600)
+        env_file.write_bytes((BASE_DIR / ".env.example").read_bytes())
+
+if INSTALLED:
+    _seed_user_files()
+
+# Used by tool prompts to call the bundled helper scripts with the right Python
+os.environ["LLAMA_TERM_HOME"] = str(BASE_DIR)
+os.environ["LLAMA_TERM_PYTHON"] = sys.executable
+
 # Load local .env if present (never commit secrets)
-load_dotenv(BASE_DIR / ".env", override=False)
+load_dotenv(CONFIG_DIR / ".env", override=False)
 
 def _env_bool(name: str, default: bool = False) -> bool:
     raw = os.getenv(name)
@@ -28,9 +59,9 @@ def _env_bool(name: str, default: bool = False) -> bool:
 
 
 #stuff
-# API_TYPE: openai_http | anthropic_http | gemini
+# API_TYPE: ollama_http | openai_http | anthropic_http | gemini
 API_TYPE = os.getenv("API_TYPE", "ollama_http")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemma-4-31b-it")
 # Prefer environment / .env — never hardcode live keys in source
 GEMINI_API = os.getenv("GEMINI_API", "") or os.getenv("GOOGLE_API_KEY", "")
 
@@ -61,11 +92,11 @@ COMPUTERNAME = os.environ.get("COMPUTERNAME", os.uname().nodename if hasattr(os,
 
 log_file_type=False
 another_type=False
-HISTORY_DIR = BASE_DIR / "markdowns"
-LOG_FILE = BASE_DIR / "logs" / "session.log"
+HISTORY_DIR = DATA_DIR / "markdowns"
+LOG_FILE = DATA_DIR / "logs" / "session.log"
 SYSTEM_PROMPT=HISTORY_DIR / CURRENT_TOOL_NAME_FILE #default tool
-USER_ERROR_TEMP = BASE_DIR / "user_errors_temp.txt"
-TEMP_ERROR_LOG = BASE_DIR / "error_logs_temp.txt"
+USER_ERROR_TEMP = DATA_DIR / "user_errors_temp.txt"
+TEMP_ERROR_LOG = DATA_DIR / "error_logs_temp.txt"
 
 # Per-process runtime dir so concurrent sessions do not collide
 RUNTIME_DIR = Path(tempfile.mkdtemp(prefix="llama_term_"))
@@ -118,7 +149,6 @@ keywords=[
 DIR_FILE="/tmp/__dir_llama__"
 EXIT_CODE_FILE="/tmp/__exit_llama__"
 
-BASE_DIR.mkdir(parents=True, exist_ok=True)
 HISTORY_DIR.mkdir(parents=True, exist_ok=True)
 (LOG_FILE.parent).mkdir(parents=True, exist_ok=True)
 

@@ -22,8 +22,12 @@ from prompt_toolkit.formatted_text import ANSI
 from prompt_toolkit.document import Document
 from prompt_toolkit.completion import PathCompleter, Completion, Completer
 
-from google import genai
-from google.genai import types
+try:
+    from google import genai
+    from google.genai import types
+except ImportError:
+    genai = None
+    types = None
 
 
 import signal
@@ -108,6 +112,16 @@ session = PromptSession(completer=Kompleter())
 #small helpers
 def visible_len(text):
     return len(re.sub(r'\x1b\[[0-9;]*[JKm]', '', text))
+
+
+def bash_needs_more_input(stderr: str) -> bool:
+    """Return True only for Bash diagnostics describing incomplete input."""
+    diagnostic = stderr.lower()
+    return (
+        "unexpected end of file" in diagnostic
+        or "unexpected eof while looking for matching" in diagnostic
+    )
+
 
 def extract_bash_blocks(text: str) -> list[str]: #Get bash blocks
     lines = text.split("\n")
@@ -291,6 +305,11 @@ def _ensure_gemini():
     global _gemini_client
     if _gemini_client is not None:
         return _gemini_client
+    if genai is None:
+        raise RuntimeError(
+            "Gemini support requires google-genai. "
+            "Install it with: pip install google-genai"
+        )
     if not GEMINI_API:
         raise RuntimeError(
             "GEMINI_API is not set. Put it in .env or the environment "
@@ -1309,7 +1328,7 @@ def lord_bash(cmd_line, file_contents=None, from_includes=False): #The bash runn
                 break
 
             cont = False
-            if "unexpected" in stderr and any(t in stderr for t in ("end of file", "EOF", "token")):
+            if bash_needs_more_input(stderr):
                 nxt = input(f"{DIM}> {RESET}")
                 if _is_escape(nxt):
                     #sentence was already proven unrunnable (bash -n failed),
@@ -2058,4 +2077,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

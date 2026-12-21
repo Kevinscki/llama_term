@@ -8,7 +8,7 @@ Anthropic / Gemini — proposes a fix. You confirm before any model-generated sc
 
 - Python 3.10+
 - Linux / UNIX-like terminal (Parrot, Debian, Ubuntu, …)
-- An OpenAI-compatible HTTP endpoint (Omniroute, Ollama `/v1`, LiteLLM, …) by default
+- Ollama's OpenAI-compatible `/v1` endpoint by default (other compatible providers are supported)
 - Python dependencies: `pip install -r requirements.txt` (includes optional packages `defusedxml` and `lxml` for DOCX support)
 
 ```bash
@@ -21,17 +21,34 @@ cp .env.example .env   # set OPENAI_URL_API / ANTHROPIC_URL_API / GEMINI_API as 
 python3 llama_shell.py
 ```
 
+## Install
+
+```bash
+./install.sh            # just you: ~/.local/bin/llama-shell, no root
+./install.sh --system   # everyone: /opt/llama-term + /usr/local/bin/llama-shell (sudo)
+./install.sh --dev      # only .venv and .env inside this checkout
+```
+
+Re-run the same command to upgrade or repair (for example after a Python upgrade).
+Add `--uninstall` to remove the program; settings and data are kept.
+
+Installed copies keep settings in `~/.config/llama-term/.env` and tools and logs in
+`~/.local/share/llama-term/data/`. Upgrades never overwrite your copy of a tool;
+delete a file there to get the shipped version again on the next start.
+
 ## Configuration
 
 | Variable | Meaning |
 |----------|---------|
-| `API_TYPE` | `openai_http` (default), `anthropic_http`, or `gemini` |
+| `API_TYPE` | `ollama_http` (default/alias of `openai_http`), `openai_http`, `anthropic_http`, or `gemini` |
 | `OPENAI_MODEL` / `OPENAI_URL_ENDPOINT` | Chat Completions URL (e.g. `…/v1/chat/completions`) |
 | `OPENAI_API` / `OPENAI_URL_API` | `True`/`False` whether to send a bearer token; key when `True` |
 | `ANTHROPIC_MODEL` / `ANTHROPIC_URL_ENDPOINT` | Anthropic Messages URL |
 | `ANTHROPIC_API` / `ANTHROPIC_URL_API` | Same pattern for Anthropic `x-api-key` |
 | `GEMINI_API` / `GEMINI_MODEL` | Cloud Gemini (set in `.env`, never commit) |
 | `MAX_INCLUDE_BYTES` | Cap for `INCLUDE()` (default 200000) |
+
+The default Ollama model is `gemma4:31b-cloud`. Use `gemma4:31b` instead for a fully local deployment with sufficient memory. The Gemini API uses the distinct model identifier `gemma-4-31b-it`.
 
 Secrets come from the environment or `.env` (see `.env.example`). Rotate any key
 that was previously stored in source.
@@ -76,6 +93,5 @@ persist. Set `LLAMA_REALTTY=auto|always|off` (default `auto`).
   relayed line-by-line, so exotic full-screen redraws can look slightly off.
 - AI suggestions can be wrong — always review before `y`.
 - See `FIX.md` for the repair backlog and remaining P2 work.
-
 
 

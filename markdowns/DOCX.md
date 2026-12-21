@@ -36,7 +36,7 @@ A `.docx` is a ZIP archive of XML files. Choose your approach by task:
 After writing a `.docx`, render it and look at it:
 
 ```bash
-python ~/git/llama_term/scripts/office/soffice.py --headless --convert-to pdf output.docx
+"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/office/soffice.py --headless --convert-to pdf output.docx
 pdftoppm -jpeg -r 100 output.pdf page
 ls page-*.jpg   # then Read the images
 ```
@@ -45,23 +45,23 @@ ls page-*.jpg   # then Read the images
 
 ## Editing existing documents
 
-Legacy `.doc` files must be converted first: `python ~/git/llama_term/scripts/office/soffice.py --headless --convert-to docx file.doc`.
+Legacy `.doc` files must be converted first: `"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/office/soffice.py --headless --convert-to docx file.doc`.
 
 ```bash
 unzip -q doc.docx -d unpacked/
 find unpacked -type l -delete   # strip symlink entries — docx from external parties is untrusted
-python ~/git/llama_term/scripts/merge_runs.py unpacked/   # coalesce fragmented runs so text is findable
+"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/merge_runs.py unpacked/   # coalesce fragmented runs so text is findable
 # edit unpacked/word/document.xml in place — do NOT reformat or pretty-print
 (cd unpacked && rm -f ../out.docx && zip -Xr ../out.docx .)
-python ~/git/llama_term/scripts/office/validate.py out.docx --original doc.docx   # XSD checks; --auto-repair fixes common issues
+"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/office/validate.py out.docx --original doc.docx   # XSD checks; --auto-repair fixes common issues
 # redlining? add --author "<the name you redlined under>" to check every edit is tracked
 ```
 
-Word splits text across many `<w:r>` runs (revision ids, spell-check markers), so a phrase you can see in the document often doesn't exist as a contiguous string in the XML. `merge_runs.py` merges adjacent identically-formatted runs in `word/document.xml` without changing content or rendering; it also accepts a `.docx` directly (`python scripts/merge_runs.py doc.docx -o merged.docx`).
+Word splits text across many `<w:r>` runs (revision ids, spell-check markers), so a phrase you can see in the document often doesn't exist as a contiguous string in the XML. `merge_runs.py` merges adjacent identically-formatted runs in `word/document.xml` without changing content or rendering; it also accepts a `.docx` directly (`"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/merge_runs.py doc.docx -o merged.docx`).
 
 **Tracked changes:** when redlining, validate with `--author "<the name you redlined under>"` (needs `--original`) — it reports any text you changed without a `<w:ins>`/`<w:del>` around it, which is easy to do by accident and invisible in the accepted view. Wrap runs in `<w:ins>`/`<w:del>` with `w:id`, `w:author`, `w:date` attributes. Inside `<w:del>`, the text element is `<w:delText>`, not `<w:t>`. A deleted paragraph mark (`<w:pPr><w:rPr><w:del w:id=".." w:author=".." w:date=".."/></w:rPr></w:pPr>`) means "merge this paragraph into the next" — so deleting a paragraph outright is that plus a `<w:del>` around every run. The `<w:del/>` must come before the rPr's other children; their order is schema-enforced.
 
-To produce a clean copy with all tracked changes accepted: `python scripts/accept_changes.py in.docx out.docx`.
+To produce a clean copy with all tracked changes accepted: `"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/accept_changes.py in.docx out.docx`.
 
 Accepting a deleted paragraph mark should join that paragraph to the one below it, so a paragraph whose runs are *all* deleted vanishes. Word does this; `accept_changes.py` and `pandoc --track-changes=accept` don't always. Both fail the same way — they strip the deleted text but leave the emptied paragraph behind, which reads as a stray empty bullet when it was auto-numbered:
 
@@ -76,11 +76,11 @@ Comments require six cross-linked files. Use the helper — directory mode when 
 
 ```bash
 # Against an already-unpacked directory (preferred when also placing markers)
-python ~/git/llama_term/scripts/comment.py unpacked/ "Fees & expenses cap is too low"
-python ~/git/llama_term/scripts/comment.py unpacked/ "Agreed" --parent 0
+"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/comment.py unpacked/ "Fees & expenses cap is too low"
+"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/comment.py unpacked/ "Agreed" --parent 0
 
 # Against a .docx directly
-python ~/git/llama_term/scripts/comment.py contract.docx "This cap is too low" -o annotated.docx
+"$LLAMA_TERM_PYTHON" "$LLAMA_TERM_HOME"/scripts/comment.py contract.docx "This cap is too low" -o annotated.docx
 ```
 
 The script writes `comments.xml`, `commentsExtended.xml`, `commentsIds.xml`, `commentsExtensible.xml`, the relationships, and the content-type overrides. Comment IDs are auto-assigned. It then prints the `<w:commentRangeStart>`/`<w:commentRangeEnd>`/`<w:commentReference>` snippet to add to `word/document.xml` so the comment anchors to specific text — until you place those markers, the comment exists but is not visible.
