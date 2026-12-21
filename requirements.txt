@@ -1,0 +1,7 @@
+rich
+prompt_toolkit
+requests
+google-genai
+python-dotenv
+defusedxml
+lxml
